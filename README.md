@@ -402,4 +402,4 @@ Mỗi dòng trong bảng (tương ứng với một order_id) phải chứa đ�
 
 2. Link production:
 - Vercel: https://predict-repurchase-fe-vercel.vercel.app/
-- Render: https://predict-repurchase-be.onrender.com
+- Render: https://predict-repurchase-api.onrender.com
