@@ -25,7 +25,7 @@ import {
 
 export default function ApplyPage() {
   const [customerId, setCustomerId] = useState('');
-  const [snapshotDate, setSnapshotDate] = useState(new Date().toISOString().split('T')[0]);
+  const [snapshotDate, setSnapshotDate] = useState('2011-10-31');
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [allTransactions, setAllTransactions] = useState<Transaction[]>([]);
   const [result, setResult] = useState<PredictResponse | null>(null);
@@ -156,37 +156,59 @@ export default function ApplyPage() {
           country: raw.country,
         }));
 
-        const snapshot = new Date(snapshotDate);
-        
-        // Lọc chỉ lấy đơn <= snapshot date (không lấy đơn tương lai)
-        const validTransactions = fetchedTransactions.filter((t) => {
-          const transactionDate = new Date(t.order_date);
-          return transactionDate <= snapshot;
-        });
-        
-        // Thông báo nếu không có giao dịch nào trước ngày snapshot
-        if (validTransactions.length === 0) {
-          setFetchError(`Không có giao dịch nào trước ngày ${snapshotDate}. Vui lòng chọn ngày snapshot khác.`);
+        // Lấy khoảng thời gian giao dịch thực tế của khách hàng
+        const timestamps = fetchedTransactions.map((t) => new Date(t.order_date).getTime());
+        const minOrderDate = new Date(Math.min(...timestamps));
+        const maxOrderDate = new Date(Math.max(...timestamps));
+        const minDateStr = minOrderDate.toISOString().split('T')[0];
+        const maxDateStr = maxOrderDate.toISOString().split('T')[0];
+
+        let effectiveSnapshot = new Date(snapshotDate);
+
+        // Nếu ngày snapshot được chọn trước cả đơn hàng đầu tiên của khách
+        if (effectiveSnapshot < minOrderDate) {
+          setFetchError(`Không có giao dịch nào trước ngày ${snapshotDate}. Khách hàng này có giao dịch từ ${minDateStr} đến ${maxDateStr}. Vui lòng chọn ngày snapshot phù hợp.`);
           setIsFetching(false);
           return;
         }
-        
-        if (validTransactions.length < fetchedTransactions.length) {
-          const futureCount = fetchedTransactions.length - validTransactions.length;
-          console.log(`${futureCount} giao dịch sau ngày snapshot đã bị loại bỏ`);
-        }
-        
-        const startDate = new Date(snapshot);
+
+        // Lọc chỉ lấy đơn <= snapshot date (không lấy đơn tương lai)
+        let validTransactions = fetchedTransactions.filter((t) => {
+          const transactionDate = new Date(t.order_date);
+          return transactionDate <= effectiveSnapshot;
+        });
+
+        let startDate = new Date(effectiveSnapshot);
         startDate.setMonth(startDate.getMonth() - 5);
 
-        const filteredTransactions = validTransactions.filter((t) => {
+        let filteredTransactions = validTransactions.filter((t) => {
           const transactionDate = new Date(t.order_date);
           return transactionDate >= startDate;
         });
-        
-        // Thông báo nếu không có giao dịch nào trong 5 tháng gần nhất
+
+        // Nếu không có đơn nào trong 5 tháng gần snapshotDate (do ngày snapshot quá xa, vd ngày hiện tại)
+        if (filteredTransactions.length === 0 && effectiveSnapshot > maxOrderDate) {
+          // Tự động điều chỉnh snapshotDate về ngày đơn hàng mới nhất
+          effectiveSnapshot = maxOrderDate;
+          setSnapshotDate(maxDateStr);
+
+          validTransactions = fetchedTransactions.filter((t) => {
+            const transactionDate = new Date(t.order_date);
+            return transactionDate <= effectiveSnapshot;
+          });
+
+          startDate = new Date(effectiveSnapshot);
+          startDate.setMonth(startDate.getMonth() - 5);
+
+          filteredTransactions = validTransactions.filter((t) => {
+            const transactionDate = new Date(t.order_date);
+            return transactionDate >= startDate;
+          });
+        }
+
+        // Thông báo nếu sau khi lọc vẫn không có giao dịch
         if (filteredTransactions.length === 0) {
-          setFetchError(`Không có giao dịch nào trong 5 tháng gần ${snapshotDate}. Vui lòng chọn ngày snapshot khác.`);
+          setFetchError(`Không có giao dịch nào trong 5 tháng gần ${snapshotDate}. Khách hàng có giao dịch từ ${minDateStr} đến ${maxDateStr}. Vui lòng chọn ngày snapshot gần mốc này.`);
           setIsFetching(false);
           return;
         }
@@ -210,7 +232,7 @@ export default function ApplyPage() {
 
   const handleReset = () => {
     setCustomerId('');
-    setSnapshotDate(new Date().toISOString().split('T')[0]);
+    setSnapshotDate('2011-10-31');
     setTransactions([]);
     setAllTransactions([]);
     setResult(null);
@@ -278,7 +300,7 @@ export default function ApplyPage() {
                   <div className="flex gap-2">
                     <div className="flex-1 relative">
                       <Input
-                        placeholder="vd: 00090324bbad0e9342388303bb71ba0a"
+                        placeholder="vd: 12347, 12359, 12380"
                         value={customerId}
                         onChange={(e) => {
                           setCustomerId(e.target.value);
@@ -326,7 +348,7 @@ export default function ApplyPage() {
                     className="h-11 border-secondary-200 focus:border-primary-500 focus:ring-primary-500"
                   />
                   <p className="text-xs text-secondary-500">
-                    Ngày phân tích tính từ thời điểm này
+                    Dữ liệu Online Retail (2009 - 2011). Gợi ý: 2011-09-30 hoặc 2011-10-31
                   </p>
                 </div>
               </div>

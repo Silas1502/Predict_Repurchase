@@ -59,7 +59,7 @@ export function QuickFillButton({ onFill, disabled }: QuickFillButtonProps) {
       <div className="flex-1 w-full sm:w-auto">
         <Input
           label="Customer ID"
-          placeholder="Enter customer_unique_id..."
+          placeholder="vd: 12347, 12359, 12380"
           value={customerId}
           onChange={(e) => {
             setCustomerId(e.target.value);
