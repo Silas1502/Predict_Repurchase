@@ -42,7 +42,15 @@ from app.database import db_manager, init_database, check_db_health, get_db
 from supabase import create_client, Client
 from dotenv import load_dotenv
 
-load_dotenv(dotenv_path=os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../.env"))
+for ep in [
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../.env"),
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "../.env"),
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"),
+    ".env"
+]:
+    if os.path.exists(ep):
+        load_dotenv(dotenv_path=ep)
+        break
 
 # Lấy thông tin từ file .env
 SUPABASE_URL = os.getenv("SUPABASE_URL")
@@ -222,7 +230,7 @@ async def root():
     }
 
 
-@app.get("/health", response_model=HealthCheckResponse, tags=["Health"])
+@app.api_route("/health", methods=["GET", "HEAD"], response_model=HealthCheckResponse, tags=["Health"])
 async def health_check():
     """
     Health check endpoint - Kiểm tra trạng thái hệ thống
